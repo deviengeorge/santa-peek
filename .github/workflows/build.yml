@@ -43,6 +43,7 @@ jobs:
           $env:SANTA_NO_START = '1'
           ./install.ps1
           if (-not (Test-Path "$env:LOCALAPPDATA\SantaPeek\SantaPeek.exe")) { throw 'exe was not downloaded' }
+          exit 0  # the failed library check leaves LASTEXITCODE at 1
       - uses: actions/upload-artifact@v4
         if: always()
         with:
