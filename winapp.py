@@ -225,7 +225,9 @@ def window():
     timer = Switch(schtasks("/Query", "/TN", TASK).returncode == 0)
     box.addLayout(row(QLabel("⏰  Visit on a timer"), timer, stretch=0))
     minutes = QSpinBox(minimum=5, maximum=720, singleStep=5, value=settings["minutes"], suffix=" minutes")
-    box.addLayout(row(QLabel("Every"), minutes, stretch=1))
+    minutes.setButtonSymbols(QSpinBox.NoButtons)  # styled arrows render broken; use real buttons
+    box.addLayout(row(QLabel("Every"), minutes, button("−", "step", minutes.stepDown),
+                      button("+", "step", minutes.stepUp), stretch=1))
 
     body.addLayout(row(status, button("Save", "save", save), button("▶  Play now", "play", visit), stretch=0))
 
