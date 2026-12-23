@@ -22,7 +22,7 @@ irm https://raw.githubusercontent.com/deviengeorge/santa-peek/main/install.ps1 |
 powershell -NoProfile -ExecutionPolicy Bypass -Command "irm https://raw.githubusercontent.com/deviengeorge/santa-peek/main/install.ps1 | iex"
 ```
 
-**Linux** (Wayland with layer-shell: Hyprland, Sway, KDE Plasma. Not GNOME.)
+**Linux** (Hyprland, Sway, KDE Plasma, and Ubuntu/GNOME through XWayland)
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/deviengeorge/santa-peek/main/install.sh | sh
@@ -49,7 +49,7 @@ The Windows exe is not code-signed, so SmartScreen may warn if you download it b
 
 On Windows: `SantaPeek.exe play sleigh`.
 
-Following your mouse works on Windows and Hyprland.
+Following your mouse works on Windows and Hyprland. GNOME support is new and not yet tested on a real Ubuntu desktop.
 
 ## Uninstall
 

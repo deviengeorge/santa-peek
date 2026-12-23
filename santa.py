@@ -959,10 +959,18 @@ def cursor_position(fallback):
 def run(what=None):
     """what: None (saved mode), "full", "random" or one ITEMS name."""
     import fcntl  # Linux only; the Windows app is winapp.py
+    # GNOME (Ubuntu's default) has no layer-shell, so go through X11/XWayland there
+    x11 = ("GNOME" in os.environ.get("XDG_CURRENT_DESKTOP", "").upper()
+           or os.environ.get("XDG_SESSION_TYPE") == "x11" or "SANTA_X11" in os.environ)
+    if x11:
+        os.environ["GDK_BACKEND"] = "x11"
     import gi
     gi.require_version("Gtk", "3.0")
-    gi.require_version("GtkLayerShell", "0.1")
-    from gi.repository import GLib, Gtk, GtkLayerShell
+    gi.require_version("Gdk", "3.0")
+    from gi.repository import Gdk, GLib, Gtk
+    if not x11:
+        gi.require_version("GtkLayerShell", "0.1")
+        from gi.repository import GtkLayerShell
 
     lock = open(os.path.join(os.environ.get("XDG_RUNTIME_DIR", "/tmp"), "santa-peek.lock"), "w")
     try:
@@ -974,13 +982,21 @@ def run(what=None):
         total = show_length(show)
         path = make_soundtrack(folder, show)
         cursor = [(0, 0), 0.0]  # position, last poll time
-        win = Gtk.Window()
-        GtkLayerShell.init_for_window(win)
-        GtkLayerShell.set_layer(win, GtkLayerShell.Layer.OVERLAY)
-        GtkLayerShell.set_exclusive_zone(win, -1)
-        for edge in (GtkLayerShell.Edge.LEFT, GtkLayerShell.Edge.RIGHT,
-                     GtkLayerShell.Edge.TOP, GtkLayerShell.Edge.BOTTOM):
-            GtkLayerShell.set_anchor(win, edge, True)
+        if x11:  # a popup is unmanaged: no frame, stays above, never takes focus
+            win = Gtk.Window(type=Gtk.WindowType.POPUP)
+            display = Gdk.Display.get_default()
+            area = (display.get_primary_monitor() or display.get_monitor(0)).get_geometry()
+            win.move(area.x, area.y)
+            win.resize(area.width, area.height)
+            win.set_keep_above(True)
+        else:
+            win = Gtk.Window()
+            GtkLayerShell.init_for_window(win)
+            GtkLayerShell.set_layer(win, GtkLayerShell.Layer.OVERLAY)
+            GtkLayerShell.set_exclusive_zone(win, -1)
+            for edge in (GtkLayerShell.Edge.LEFT, GtkLayerShell.Edge.RIGHT,
+                         GtkLayerShell.Edge.TOP, GtkLayerShell.Edge.BOTTOM):
+                GtkLayerShell.set_anchor(win, edge, True)
         win.set_app_paintable(True)
         win.set_visual(win.get_screen().get_rgba_visual())
 
