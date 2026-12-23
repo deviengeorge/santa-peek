@@ -1,0 +1,53 @@
+name: Build Windows app
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install PySide6-Essentials pycairo pyinstaller pillow
+      - run: pyinstaller --onefile --windowed --name SantaPeek --icon icon.png --add-data "banner.png:." --add-data "icon.png:." winapp.py
+      - name: Self-test the built exe
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory shots | Out-Null
+          $p = Start-Process dist/SantaPeek.exe -ArgumentList '--selftest', "$PWD/shots" -PassThru
+          if (-not $p.WaitForExit(240000)) { $p.Kill(); throw 'self-test timed out' }
+          if ($p.ExitCode -ne 0) { Get-Content shots/error.txt -ErrorAction SilentlyContinue; throw "self-test failed: $($p.ExitCode)" }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screenshots
+          path: shots/*.png
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SantaPeek-windows
+          path: dist/SantaPeek.exe
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: windows
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: SantaPeek-windows
+      - run: gh release create "$GITHUB_REF_NAME" SantaPeek.exe --repo "$GITHUB_REPOSITORY" --generate-notes
+        env:
+          GH_TOKEN: ${{ github.token }}
