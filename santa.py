@@ -544,16 +544,18 @@ def snore(c, x, y, t):
             c.stroke()
 
 
-def sleep(c, w, h, t, local, leftward):
-    """Drags his bed in, stretches, lies down, tucks in, snores, then takes it away."""
-    speed = STRIDE * 2 / CYCLE * 1.45
-    mid, ground = w // 2, h - 1
-    arrive = (mid + 180) / speed
-    times = [arrive]
+def sleep_times(w):
+    """Seconds at which each step of the nap ends."""
+    times = [(w // 2 + 180) / (STRIDE * 2 / CYCLE * 1.45)]  # walking in
     for seconds in (1.4, 0.5, 2.0, 1.3, 1.0, 4.5, 0.7, 1.1, 0.5, 1.4):
         times.append(times[-1] + seconds)
-    back, hop, stretch, down, tuck, snooze, untuck, rise, hopoff, forth = times[1:]
+    return times
 
+
+def sleep(c, w, h, t, local, leftward):
+    """Drags his bed in, stretches, lies down, tucks in, snores, then takes it away."""
+    speed, mid, ground = STRIDE * 2 / CYCLE * 1.45, w // 2, h - 1
+    arrive, back, hop, stretch, down, tuck, snooze, untuck, rise, hopoff, forth = sleep_times(w)
     c.save()
     if leftward:
         c.translate(w, 0)
@@ -778,6 +780,64 @@ def save_settings(settings):
     os.replace(CONFIG + ".tmp", CONFIG)
 
 
+def footprints(name, w, local):
+    """[(x, moment made)] left in the snow by a walking segment, for a left-to-right walk."""
+    speed = STRIDE * 2 / CYCLE
+    prints = []
+    if name == "walk":
+        for k in range(int((w + 120) / STRIDE) + 1):
+            moment = k * STRIDE / speed
+            prints.append((-60 + k * STRIDE, moment if moment < 4.2 else moment + 1.8))
+    elif name == "sleep":
+        speed *= 1.45
+        times = sleep_times(w)
+        for k in range(int(times[0] * speed / STRIDE) + 1):
+            prints.append((-62 + k * STRIDE, k * STRIDE / speed))
+        for k in range(int((w / 2 + 60) / STRIDE) + 1):
+            prints.append((w // 2 + 118 + k * STRIDE, times[-1] + k * STRIDE / speed))
+    return [(x, moment) for x, moment in prints if moment <= local]
+
+
+def snow_ground(c, w, h, t, show):
+    """Snow piles up along the bottom and keeps the footprints and sleigh tracks."""
+    total = show_length(show)
+    depth = ease(t / INTRO) * (0.5 + 0.5 * min(1.0, t / (total * 0.6))) * ease((total - t) / OUTRO)
+    if depth <= 0:
+        return
+    for x in range(0, w, 2):
+        drift = 9 + 3 * math.sin(x / 37) + 2 * math.sin(x / 13 + 1)
+        drift += 9 * (max(0, 1 - x / 60) + max(0, 1 - (w - x) / 60))  # deeper in the corners
+        top = h - round(drift * depth)
+        rect(c, WHITE, x, top, 2, h - top)
+        rect(c, SHADE, x, top + 4, 2, 1) if (x // 2) % 5 < 2 else None
+
+    begin = INTRO
+    for name, seconds, args in show:
+        local = t - begin
+        begin += seconds
+        if local <= 0 or name not in ("walk", "sleep", "sleigh"):
+            continue
+        leftward = args[0]
+        if name == "sleigh":
+            # ground pass runs for 4.6s; the tracks then fade
+            fade = max(0.0, min(1.0, (14 - local) / 3))
+            rear = w + 300 - min(local, 4.6) / 4.6 * (w + 320)
+            if rear < w and fade > 0:
+                start = max(0, rear) if leftward else 0
+                c.rectangle(start, h - 6, w - max(0, rear), 1)
+                c.rectangle(start, h - 3, w - max(0, rear), 1)
+                c.set_source_rgba(0.55, 0.64, 0.82, fade * depth)
+                c.fill()
+            continue
+        mirrored = leftward
+        for k, (x, moment) in enumerate(footprints(name, w, local)):
+            fade = max(0.0, min(1.0, (14 - (local - moment)) / 3))
+            if fade > 0:
+                c.rectangle((w - x - 8) if mirrored else x, h - (7 if k % 2 else 4), 8, 2)
+                c.set_source_rgba(0.55, 0.64, 0.82, fade * depth)
+                c.fill()
+
+
 def scene(w, h, t, show, cursor):
     """One frame at art resolution.
 
@@ -806,6 +866,7 @@ def scene(w, h, t, show, cursor):
             break
         local -= seconds
     if SHOWN["snow"]:
+        snow_ground(c, w, h, t, show)
         snow(c, w, h, t, min(1.0, t / INTRO, max(0.0, total - t) / OUTRO))
     return s
 
