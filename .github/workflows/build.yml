@@ -27,6 +27,22 @@ jobs:
           $p = Start-Process dist/SantaPeek.exe -ArgumentList '--selftest', "$PWD/shots" -PassThru
           if (-not $p.WaitForExit(240000)) { $p.Kill(); throw 'self-test timed out' }
           if ($p.ExitCode -ne 0) { Get-Content shots/error.txt -ErrorAction SilentlyContinue; throw "self-test failed: $($p.ExitCode)" }
+      - name: Installer uses the Python that is already there
+        shell: powershell
+        run: |
+          $env:SANTA_NO_START = '1'
+          ./install.ps1
+          $link = (New-Object -ComObject WScript.Shell).CreateShortcut((Join-Path ([Environment]::GetFolderPath('Programs')) 'Santa Peek.lnk'))
+          if ($link.TargetPath -notlike '*pythonw.exe') { throw "expected pythonw, got $($link.TargetPath)" }
+          $p = Start-Process $link.TargetPath -ArgumentList "$($link.Arguments) --selftest `"$PWD/shots-source`"" -PassThru
+          if (-not $p.WaitForExit(240000) -or $p.ExitCode -ne 0) { Get-Content shots-source/error.txt -ErrorAction SilentlyContinue; throw 'source self-test failed' }
+      - name: Installer downloads the exe when libraries are missing
+        shell: powershell
+        run: |
+          pip uninstall -y pycairo
+          $env:SANTA_NO_START = '1'
+          ./install.ps1
+          if (-not (Test-Path "$env:LOCALAPPDATA\SantaPeek\SantaPeek.exe")) { throw 'exe was not downloaded' }
       - uses: actions/upload-artifact@v4
         if: always()
         with:

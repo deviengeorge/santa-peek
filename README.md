@@ -28,6 +28,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -Command "irm https://raw.githubus
 curl -fsSL https://raw.githubusercontent.com/deviengeorge/santa-peek/main/install.sh | sh
 ```
 
+On Windows, if Python with PySide6 and pycairo is already installed, only Santa's source is downloaded. Otherwise you get the 40 MB exe.
+
 The Windows exe is not code-signed, so SmartScreen may warn if you download it by hand.
 
 ## Settings
